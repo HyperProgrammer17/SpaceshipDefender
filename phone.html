@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Space Shooter Mobile</title>
+    <style>
+        body {
+            font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+            background-image: url('background.png');
+            background-size: cover;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            position: fixed;
+            touch-action: none;
+        }
+
+        #rocket {
+            position: absolute;
+            width: 90px;
+            height: 150px;
+            transition: transform 0.1s;
+            z-index: 10;
+        }
+
+        #meteor,
+        #ufo,
+        #tesla {
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            top: 0;
+            z-index: 5;
+        }
+
+        #gameOver {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: red;
+            text-align: center;
+            z-index: 100;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 10px;
+            width: 80%;
+        }
+
+        #Score,
+        #score,
+        #Highscore,
+        #highscore {
+            color: white;
+            font-size: large;
+            color: white;
+            font-size: large;
+        }
+
+        #Highscore,
+        #highscore {
+            top: 50px;
+        }
+
+        .laser {
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            transform: rotate(180deg);
+            z-index: 4;
+        }
+
+        #restartButton {
+            display: none;
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 100;
+        }
+
+        /* Touch-Steuerung */
+        #touchControls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .control-area {
+            width: 150px;
+            height: 150px;
+            pointer-events: auto;
+        }
+
+        #leftControl {
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+        }
+
+        #rightControl {
+            background-color: rgba(255, 0, 0, 0.3);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            #rocket {
+                width: 60px;
+                height: 100px;
+            }
+
+            #meteor,
+            #ufo,
+            #tesla {
+                width: 100px;
+                height: 100px;
+            }
+
+            .control-area {
+                width: 120px;
+                height: 120px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #rocket {
+                width: 45px;
+                height: 75px;
+            }
+
+            #meteor,
+            #ufo,
+            #tesla {
+                width: 75px;
+                height: 75px;
+            }
+
+            .control-area {
+                width: 100px;
+                height: 100px;
+            }
+
+            #gameOver {
+                font-size: 36px;
+            }
+        }
+
+        a {
+            text-decoration: none;
+            color: white;
+            background: blue;
+        }
+
+        a:hover {
+            color: aqua;
+            background: rgb(0, 0, 83);
+        }
+    </style>
+</head>
+
+<body>
+    <a href="index.html">Menu</a>
+    <img id="rocket" src="rocket.png">
+    <img id="meteor" src="meteor.png">
+    <img id="ufo" src="ufo.png">
+    <img id="tesla" src="tesla.png">
+    <div id="gameOver">GAME OVER!</div>
+    <button id="restartButton" onclick="restartGame()">Neustart</button>
+    <div id="Score">Score: <span id="score"></span></div>
+    <div id="Highscore">Highscore: <span id="highscore"></span></div>
+
+    <!-- Touch-Steuerung -->
+    <div id="touchControls">
+        <div class="control-area" id="leftControl"></div>
+        <div class="control-area" id="rightControl">FEUER</div>
+    </div>
+
+    <script>
+        // Game variables - EXAKT WIE IM ORIGINAL
+        let scoreReal = document.getElementById('score');
+        let score = 0;
+        let highscoreReal = document.getElementById('highscore');
+        let highscore = 0;
+        let x = 50;
+        let y = 50;
+        let teslaElem = document.getElementById('tesla');
+        let ufoElem = document.getElementById('ufo');
+        let meteorElem = document.getElementById('meteor');
+        let rocketElem = document.getElementById('rocket');
+        let gameRunning = true;
+        let lasers = [];
+        let canShoot = true;
+
+        // Touch control variables
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let isTouching = false;
+        let currentTouchId = null;
+
+        // Initialize game elements position for mobile
+        function initGame() {
+            // Set initial positions for enemies
+            meteorElem.style.top = "-100px";
+            meteorElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+
+            ufoElem.style.top = "-200px";
+            ufoElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+
+            teslaElem.style.top = "-300px";
+            teslaElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+
+            // Set rocket position - center bottom
+            x = (window.innerWidth - 90) / 2;
+            y = window.innerHeight - 160;
+            rocketElem.style.left = x + "px";
+            rocketElem.style.top = y + "px";
+        }
+
+        // Touch event handlers for movement (left side)
+        document.getElementById('leftControl').addEventListener('touchstart', function (e) {
+            e.preventDefault();
+            if (currentTouchId !== null) return; // Ignore if already tracking a touch
+
+            const touch = e.touches[0];
+            currentTouchId = touch.identifier;
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+            isTouching = true;
+        });
+
+        document.getElementById('leftControl').addEventListener('touchmove', function (e) {
+            if (!isTouching || !gameRunning) return;
+
+            e.preventDefault();
+            // Find the touch we're tracking
+            for (let i = 0; i < e.touches.length; i++) {
+                if (e.touches[i].identifier === currentTouchId) {
+                    const touchX = e.touches[i].clientX;
+                    const touchY = e.touches[i].clientY;
+
+                    // Calculate movement (5px step like original)
+                    const deltaX = touchX - touchStartX;
+                    const deltaY = touchY - touchStartY;
+
+                    // Apply movement with boundaries
+                    if (Math.abs(deltaX) > 10) {
+                        x += deltaX > 0 ? 5 : -5;
+                        touchStartX = touchX;
+                    }
+
+                    if (Math.abs(deltaY) > 10) {
+                        y += deltaY > 0 ? 5 : -5;
+                        touchStartY = touchY;
+
+                        // Rocket animation like original
+                        if (deltaY < 0) {
+                            rocketElem.src = "rocket1.png.png";
+                        } else {
+                            rocketElem.src = "rocket.png";
+                        }
+                    }
+
+                    // Keep rocket within screen bounds
+                    x = Math.max(0, Math.min(window.innerWidth - 90, x));
+                    y = Math.max(0, Math.min(window.innerHeight - 150, y));
+
+                    rocketElem.style.left = x + "px";
+                    rocketElem.style.top = y + "px";
+                    break;
+                }
+            }
+        });
+
+        document.getElementById('leftControl').addEventListener('touchend', function (e) {
+            e.preventDefault();
+            // Check if our tracked touch ended
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === currentTouchId) {
+                    isTouching = false;
+                    currentTouchId = null;
+                    rocketElem.src = "rocket.png"; // Reset rocket image
+                    break;
+                }
+            }
+        });
+
+        // Touch event for shooting (right side)
+        document.getElementById('rightControl').addEventListener('touchstart', function (e) {
+            e.preventDefault();
+            if (canShoot && gameRunning) {
+                shootLaser();
+                canShoot = false;
+                setTimeout(() => canShoot = true, 300);
+            }
+        });
+
+        // REST DES CODES IST EXAKT WIE IM ORIGINAL
+        function restartGame() {
+            gameRunning = true;
+            score = 0;
+            scoreReal.textContent = score;
+            highscoreReal.textContent = highscore;
+            initGame();
+            rocketElem.hidden = false;
+            meteorElem.hidden = false;
+            ufoElem.hidden = false;
+            teslaElem.hidden = false;
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('restartButton').style.display = 'none';
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                document.body.removeChild(lasers[i].element);
+            }
+            lasers = [];
+            gameLoop();
+        }
+
+        function shootLaser() {
+            let laser = document.createElement('img');
+            laser.src = 'laser.png';
+            laser.className = 'laser';
+            laser.style.left = (x + 35) + 'px';
+            laser.style.top = y + 'px';
+            document.body.appendChild(laser);
+
+            lasers.push({
+                element: laser,
+                x: x + 35,
+                y: y
+            });
+        }
+
+        function moveLasers() {
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                lasers[i].y -= 15;
+                lasers[i].element.style.top = lasers[i].y + 'px';
+
+                if (lasers[i].y < -50) {
+                    document.body.removeChild(lasers[i].element);
+                    lasers.splice(i, 1);
+                }
+            }
+        }
+
+        function isColliding(elem1, elem2) {
+            const rect1 = elem1.getBoundingClientRect();
+            const rect2 = elem2.getBoundingClientRect();
+
+            return (
+                rect1.left < rect2.right &&
+                rect1.right > rect2.left &&
+                rect1.top < rect2.bottom &&
+                rect1.bottom > rect2.top
+            );
+        }
+
+        function checkLaserCollisions() {
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                if (isColliding(lasers[i].element, meteorElem)) {
+                    document.body.removeChild(lasers[i].element);
+                    lasers.splice(i, 1);
+                    meteorElem.style.top = "-100px";
+                    meteorElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+                    score++;
+                    scoreReal.textContent = score;
+                    if (score > highscore) {
+                        highscore = score;
+                        highscoreReal.textContent = highscore;
+                    }
+                    break;
+                }
+                if (isColliding(lasers[i].element, ufoElem)) {
+                    document.body.removeChild(lasers[i].element);
+                    lasers.splice(i, 1);
+                    ufoElem.style.top = "-100px";
+                    ufoElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+                    score++;
+                    scoreReal.textContent = score;
+                    if (score > highscore) {
+                        highscore = score;
+                        highscoreReal.textContent = highscore;
+                    }
+                    break;
+                }
+                if (isColliding(lasers[i].element, teslaElem)) {
+                    document.body.removeChild(lasers[i].element);
+                    lasers.splice(i, 1);
+                    teslaElem.style.top = "-100px";
+                    teslaElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+                    score++;
+                    scoreReal.textContent = score;
+                    if (score > highscore) {
+                        highscore = score;
+                        highscoreReal.textContent = highscore;
+                    }
+                    break;
+                }
+            }
+        }
+
+        function flyDown() {
+            if (!gameRunning) return;
+
+            let currentY = parseInt(meteorElem.style.top) || 0;
+            meteorElem.style.top = (currentY + 5) + "px";
+
+            if (currentY > window.innerHeight) {
+                meteorElem.style.top = "-100px";
+                meteorElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+            }
+        }
+
+        function flyDownUfo() {
+            if (!gameRunning) return;
+
+            let currentY = parseInt(ufoElem.style.top) || 0;
+            ufoElem.style.top = (currentY + 3) + "px";
+
+            if (currentY > window.innerHeight) {
+                ufoElem.style.top = "-100px";
+                ufoElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+            }
+        }
+
+        function flyDownTesla() {
+            if (!gameRunning) return;
+
+            let currentY = parseInt(teslaElem.style.top) || 0;
+            teslaElem.style.top = (currentY + 3) + "px";
+
+            if (currentY > window.innerHeight) {
+                teslaElem.style.top = "-100px";
+                teslaElem.style.left = Math.random() * (window.innerWidth - 150) + "px";
+            }
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            scoreReal.textContent = score;
+            highscoreReal.textContent = highscore;
+
+            moveLasers();
+            checkLaserCollisions();
+
+            if (isColliding(rocketElem, meteorElem) || isColliding(rocketElem, ufoElem) || isColliding(rocketElem, teslaElem)) {
+                console.log("Kollision!");
+                rocketElem.hidden = true;
+                teslaElem.hidden = true;
+                meteorElem.hidden = true;
+                ufoElem.hidden = true;
+                gameRunning = false;
+                document.getElementById('gameOver').style.display = 'block';
+                document.getElementById('restartButton').style.display = 'block';
+                return;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize and start the game
+        window.addEventListener('load', function () {
+            initGame();
+            setInterval(flyDown, 10);
+            setInterval(flyDownUfo, 2.5);
+            setInterval(flyDownTesla, 0.5);
+            gameLoop();
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', function () {
+            // Adjust rocket position if it goes out of bounds after resize
+            x = Math.max(0, Math.min(window.innerWidth - 90, x));
+            y = Math.max(0, Math.min(window.innerHeight - 150, y));
+            rocketElem.style.left = x + "px";
+            rocketElem.style.top = y + "px";
+        });
+    </script>
+</body>
+
+</html>
